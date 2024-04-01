@@ -1,0 +1,541 @@
+import sys; # used to get argv
+import cgi; # used to parse Mutlipart FormData 
+            # this should be replace with multipart in the future
+import Physics
+import math
+import random
+
+import glob
+import os
+
+# web server parts
+from http.server import HTTPServer, BaseHTTPRequestHandler;
+
+# used to parse the URL and extract form data for GET requests
+from urllib.parse import urlparse, parse_qsl;
+
+
+
+# handler for our web-server - handles both GET and POST requests
+class MyHandler( BaseHTTPRequestHandler ):
+    def do_GET(self):
+        # parse the URL to get the path and form data
+        parsed  = urlparse( self.path );
+
+        # check if the web-pages matches the list
+        if parsed.path == '/shoot.html':          #CHANGED
+            # retreive the HTML file
+            with open('shoot.html', 'r') as fp:
+                content = fp.read();
+            # generate the headers
+            self.send_response( 200 ); # OK
+            self.send_header( "Content-type", "text/html" );
+            self.send_header( "Content-length", len( content ) );
+            self.end_headers();
+            # send it to the broswer
+            self.wfile.write( bytes( content, "utf-8" ) );
+            # fp.close();
+
+        # check if the web-pages matches the list
+        elif parsed.path.startswith('/table-') and parsed.path.endswith('.svg'):
+            table_number_part = parsed.path[len('/table-'):-len('.svg')]
+        
+        # Check if the extracted part is a digit
+            if table_number_part.isdigit():
+                file_name = f"table-{table_number_part}.svg"
+                file_path = os.path.join(os.getcwd(), file_name)
+
+                try:
+                # Attempt to open and read the file
+                    with open(file_path, 'r') as file:
+                        content = file.read()
+
+                # Generate headers and send the file content
+                    self.send_response(200)  # OK
+                    self.send_header("Content-type", "image/svg+xml")
+                    self.send_header("Content-length", len(content))
+                    self.end_headers()
+                    self.wfile.write( bytes( content, "utf-8" ) );
+            
+
+                except FileNotFoundError:
+                # File does not exist, return a 404 response
+                    self.send_error(404, f"File Not Found: {file_name}")
+
+            else:
+                # generate 404 for GET requests that aren't the 3 files above
+                self.send_response( 404 );
+                self.end_headers();
+                self.wfile.write( bytes( "404: %s not found" % self.path, "utf-8" ) );
+
+
+
+    def do_POST(self):
+        # hanle post request
+        # parse the URL to get the path and form data
+        parsed  = urlparse( self.path );
+
+        if parsed.path in [ '/display.html' ]:
+
+            # get data send as Multipart FormData (MIME format)
+            form = cgi.FieldStorage( fp=self.rfile,
+                                     headers=self.headers,
+                                     environ = { 'REQUEST_METHOD': 'POST',
+                                                 'CONTENT_TYPE': 
+                                                   self.headers['Content-Type'],
+                                               } 
+                                   );
+
+# 2) Delete all table-?.svg files in the server’s directory.
+# go into server directory from os path and remove files
+           
+            for svg_file in os.listdir('.'):
+                if svg_file.startswith("table") and svg_file.endswith(".svg"):
+                    os.remove(svg_file)
+
+# 3) Compute the acceleration on the RollingBall, the same way that you did at the end
+# of the PHYLIB_ROLLING_BALL case of the phylib_bounce function. Do this calculation
+# in Python.
+
+# bounce function from phylib.c in A1 using the inputs from the html variables 
+            def nudge():
+                return random.uniform( -1.5, 1.5 );
+
+            table = Physics.Table()
+            # PHYLIB_VEL_EPSILON = 0.01 
+            # PHYLIB_DRAG = 150.0
+            # speed = ((rb_dx * rb_dx) + (rb_dy * rb_dy)) ** 0.5
+            
+            # rb_acc = Physics.Coordinate(0, 0)
+
+            # rb_acc_x, rb_acc_y = 0, 0
+
+            # if speed > PHYLIB_VEL_EPSILON:
+            #     rb_acc_x = ((-rb_dx) / speed * PHYLIB_DRAG)
+            #     rb_acc_y = ((-rb_dy) / speed * PHYLIB_DRAG)
+            #     rb_acc = Physics.Coordinate(rb_acc_x, rb_acc_y)
+
+            # # 4) Construct a Table and add the Balls like you did in A2Test2.py according to the form
+            # # data received.
+            # still_ball = Physics.StillBall(sb_number, sb_pos)
+            
+            # rolling_ball = Physics.RollingBall(rb_number, rb_pos, rb_vel, rb_acc)
+            
+            # table += still_ball
+            # table += rolling_ball
+
+            # 1 ball
+            pos = Physics.Coordinate( 
+                            Physics.TABLE_WIDTH / 2.0,
+                            Physics.TABLE_WIDTH / 2.0,
+                            );
+
+            sb = Physics.StillBall( 1, pos );
+            table += sb;
+
+            # 2 ball
+            pos = Physics.Coordinate(
+                            Physics.TABLE_WIDTH/2.0 - (Physics.BALL_DIAMETER+4.0)/2.0 +
+                            nudge(),
+                            Physics.TABLE_WIDTH/2.0 - 
+                            math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()
+                            );
+            sb = Physics.StillBall( 2, pos );
+            table += sb;
+
+            # 3 ball
+            pos = Physics.Coordinate(
+                            Physics.TABLE_WIDTH/2.0 + (Physics.BALL_DIAMETER+4.0)/2.0 +
+                            nudge(),
+                            Physics.TABLE_WIDTH/2.0 - 
+                            math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()
+                            );
+            sb = Physics.StillBall( 3, pos );
+            table += sb;
+
+            # 4 ball 
+            pos = Physics.Coordinate(
+                            Physics.TABLE_WIDTH/2.0 - 2.0*((Physics.BALL_DIAMETER+4.0)/2.0 +
+                            nudge()) + nudge(),
+                            Physics.TABLE_WIDTH/2.0 - 
+                            2.0*(math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()) + nudge()
+                            );
+            sb = Physics.StillBall( 4, pos );
+            table += sb;
+
+            # 5 ball
+            pos = Physics.Coordinate(
+                            Physics.TABLE_WIDTH/2.0 + 2.0*((Physics.BALL_DIAMETER+4.0)/2.0 +
+                            nudge()) + nudge(),
+                            Physics.TABLE_WIDTH/2.0 - 
+                            2.0*(math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()) + nudge()
+                            );
+            sb = Physics.StillBall( 5, pos );
+            table += sb;
+
+            # 6 ball 
+            pos = Physics.Coordinate(
+                            Physics.TABLE_WIDTH/2.0 - 3.0*((Physics.BALL_DIAMETER+4.0)/2.0 +
+                            nudge()) + nudge(),
+                            Physics.TABLE_WIDTH/2.0 - 
+                            3.0*(math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()) + nudge()
+                            );
+            sb = Physics.StillBall( 6, pos );
+            table += sb;
+
+            # 7 ball
+            pos = Physics.Coordinate(
+                            Physics.TABLE_WIDTH/2.0 + 3.0*((Physics.BALL_DIAMETER+4.0)/2.0 +
+                            nudge()) + nudge(),
+                            Physics.TABLE_WIDTH/2.0 - 
+                            3.0*(math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()) + nudge()
+                            );
+            sb = Physics.StillBall( 7, pos );
+            table += sb;
+
+            # 8 ball
+            pos = Physics.Coordinate( 
+                            Physics.TABLE_WIDTH / 2.0 + nudge(),
+                            Physics.TABLE_WIDTH / 2.0  - 
+                            2.0*(math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()) + nudge(),
+                            );
+
+            sb = Physics.StillBall( 8, pos );
+            table += sb;
+
+            # 9 ball
+            pos = Physics.Coordinate(
+                            Physics.TABLE_WIDTH/2.0 - (Physics.BALL_DIAMETER+4.0)/2.0 +
+                            2*nudge(),
+                            Physics.TABLE_WIDTH/2.0 - 
+                            3.0*(math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()) + nudge()
+                            );
+            sb = Physics.StillBall( 9, pos );
+            table += sb;
+
+
+            # 10 ball 
+            pos = Physics.Coordinate(
+                            Physics.TABLE_WIDTH/2.0 - 4.0*((Physics.BALL_DIAMETER+4.0)/2.0 +
+                            nudge()) + nudge(),
+                            Physics.TABLE_WIDTH/2.0 - 
+                            4.0*(math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()) + nudge()
+                            );
+            sb = Physics.StillBall( 10, pos );
+            table += sb;
+
+            # 11 ball
+            pos = Physics.Coordinate(
+                            Physics.TABLE_WIDTH/2.0 + (Physics.BALL_DIAMETER+4.0)/2.0 +
+                            nudge(),
+                            Physics.TABLE_WIDTH/2.0 - 
+                            3.0*(math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()) + nudge()
+                            );
+            sb = Physics.StillBall( 11, pos );
+            table += sb;
+
+            # 12 ball 
+            pos = Physics.Coordinate(
+                            Physics.TABLE_WIDTH/2.0 - 2.0*((Physics.BALL_DIAMETER+4.0)/2.0 +
+                            nudge()) + nudge(),
+                            Physics.TABLE_WIDTH/2.0 - 
+                            4.0*(math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()) + nudge()
+                            );
+            sb = Physics.StillBall( 12, pos );
+            table += sb;
+
+            # 13 ball
+            pos = Physics.Coordinate( 
+                            Physics.TABLE_WIDTH / 2.0 + nudge(),
+                            Physics.TABLE_WIDTH / 2.0  - 
+                            4.0*(math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()) + nudge(),
+                            );
+
+            sb = Physics.StillBall( 13, pos );
+            table += sb;
+
+            # 14 ball
+            pos = Physics.Coordinate(
+                            Physics.TABLE_WIDTH/2.0 + 2.0*((Physics.BALL_DIAMETER+4.0)/2.0 +
+                            nudge()) + nudge(),
+                            Physics.TABLE_WIDTH/2.0 - 
+                            4.0*(math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()) + nudge()
+                            );
+            sb = Physics.StillBall( 14, pos );
+            table += sb;
+
+            # 15 ball 
+            pos = Physics.Coordinate(
+                            Physics.TABLE_WIDTH/2.0 + 4.0*((Physics.BALL_DIAMETER+4.0)/2.0 +
+                            nudge()) + nudge(),
+                            Physics.TABLE_WIDTH/2.0 - 
+                            4.0*(math.sqrt(3.0)/2.0*(Physics.BALL_DIAMETER+4.0) +
+                            nudge()) + nudge()
+                            );
+            sb = Physics.StillBall( 15, pos );
+            table += sb;
+
+            # cue ball
+            pos = Physics.Coordinate( Physics.TABLE_WIDTH/2.0 + random.uniform( -3.0, 3.0 ),
+                                    Physics.TABLE_LENGTH - Physics.TABLE_WIDTH/2.0 );
+            vel = Physics.Coordinate( 0.0, -1000.0 );
+            acc = Physics.Coordinate( 0.0, 150.0 );
+            rb  = Physics.RollingBall( 0, pos, vel, acc );
+
+            table += rb;
+
+
+            svgjs = table.svg()
+
+
+
+# 5) Save the table-?.svg files that are generated in the same directory as the server.
+
+            # i = 0
+            # while table:
+                # if table:
+                #     svgfile = f"table-{i}.svg"
+                #     file = open(svgfile, 'w')
+                #     file.write(table.svg())
+                #     table = table.segment()
+                #     i += 1 
+                #print("Current table:", table)
+            # with open(f"table-{0}.svg", "w") as file:  #0 supposed to be i
+            #         file.write(table.svg())
+                    # i+=1
+                    # table = table.segment()
+
+
+# 6) Generate a string containing a “nice” HTML web-page, that describes the original Ball
+# positions and velocities. Add one <img> tag to the web-page for each svg file that
+# exists in the directory. Set the src attribute of the <img> tag to load the svg file into
+# the page (using GET requests). Include a “ Back” link on the form that takes you back to
+# the “/shoot.html” page.
+
+# add the values of the vel, pos, and acc into the display.html using the values from the input
+
+
+            # htmlcontent = "<html><head><title>Table </title></head><body>"
+            
+
+            #svg_files = [f for f in os.listdir('.') if f.startswith('table-') and f.endswith('.svg')]
+            # svg_files = sorted([f for f in os.listdir('.') if f.startswith('table-') and f.endswith('.svg')], key=lambda x: int(x.split('-')[1].split('.')[0]))
+
+            # #print(svg_files)
+            # for svg_file in svg_files:
+            #     htmlcontent += f'<img src="{svg_file}" alt="{svg_file}style="width:300px;">'
+            # for svg_file in os.listdir('.'):
+            #     if svg_file.startswith('table-') and svg_file.endswith('.svg'):
+            #         htmlcontent += f"""
+            #         <div>
+            #             <h2>{svg_file}</h2>
+            #             <img src="{svg_file}" alt="{svg_file}style="width:100%;max-width:600px;">
+            #         </div>
+            #         """
+            # htmlcontent += '''
+            # <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.3/jquery.min.js">
+            # </script>
+            # <script>
+            #         $(document).ready(function() {
+            #         let isDragging = false;
+            #         let startX, startY;
+
+            #         $('#cueBall').on('mousedown', function(event) {
+            #             isDragging = true;
+            #             startX = event.pageX;
+            #             startY = event.pageY;
+            #             event.preventDefault(); // Prevent text selection
+            #         });
+
+            #         $(document).on('mousemove', function(event) {
+            #             if (isDragging) {
+            #                 let dx = event.pageX - startX;
+            #                 let dy = event.pageY - startY;
+            #                 // Update the position of the cue ball based on mouse movement
+            #                 // This might involve translating the SVG element or adjusting its 'cx' and 'cy' attributes
+            #             }
+            #         }).on('mouseup', function(event) {
+            #             if (isDragging) {
+            #                 isDragging = false;
+            #                 // Calculate and apply velocity based on how the ball was dragged
+            #             }
+            #         });
+            #     });
+            # </script>      '''
+            # htmlcontent += '''<div id="poolTable"></div>
+            # <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.3/jquery.min.js">
+            # </script>
+            # <script>
+            # $(document).ready(function() {
+            #     var svgMarkup = `
+            #     <svg width="600" height="300" id="svgTable">
+            #         <!-- Add your balls and table markup here -->
+            #         <circle id="cueBall" cx="100" cy="150" r="10" fill="white" />
+            #     </svg>
+            #     `;
+            #     $("#poolTable").html(svgMarkup);
+            # });
+            # </script>
+            # <script>
+            # $(document).ready(function() {
+            #     var isDragging = false;
+            #     var startX, startY;
+
+            #     $('#cueBall').on('mousedown', function(event) {
+            #         isDragging = true;
+            #         startX = event.pageX;
+            #         startY = event.pageY;
+            #         event.preventDefault(); // Prevent text selection
+            #     });
+
+            #     $(document).on('mousemove', function(event) {
+            #         if (!isDragging) return;
+            #         // Here, you might update a line or just keep track of the mouse
+            #     }).on('mouseup', function(event) {
+            #         if (!isDragging) return;
+            #         isDragging = false;
+            #         var endX = event.pageX;
+            #         var endY = event.pageY;
+            #         // Calculate the velocity based on start and end points
+            #         // You will need to translate this into a change in the pool table state
+            #     });
+            # });
+            # </script>
+            # '''
+            # htmlcontent += f'<div id="poolTable">{svgjs}</div>'
+
+            # htmlcontent += '<br><a href="/shoot.html">Back to Start</a>'
+            # htmlcontent += "</body></html>" 
+
+            htmlcontent = """<!DOCTYPE html>
+                            <html>
+                            <head>
+                                <title>Table</title>
+                                <!-- Include jQuery -->
+                                <script src='https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js'></script>
+                                <style>
+                                    #poolTable {{
+                                        display: flex;
+                                        justify-content: center;
+                                        align-items: center; 
+                                        height: 100vh; 
+                                    }}
+                                    #poolTable svg {{
+                                        width: 25%; 
+                                        height: auto; 
+                                    }}
+                                </style>
+                            </head>
+                            <body>
+                                <div id='poolTable'>
+                                    {svgjs}
+                                </div>
+                                <br><a href='/shoot.html'>Back to Start</a>
+                            
+                            <!--<script src="cueBall.js" /></script>-->
+                            <script>
+            
+                                $(document).ready(function() {{
+                                    let isDragging = false;
+                                    let startX, startY, cueBallX, cueBallY;
+
+                                    cueBallX = /* X position of the cue ball */;
+                                    cueBallY = /* Y position of the cue ball */;
+
+                                    $('#cueBall').mousedown(function(event) {{
+                                        isDragging = true;
+                                        startX = event.pageX;
+                                        startY = event.pageY;
+
+                                        // Show the line starting from the cue ball's center
+                                        $('#shotLine').attr({{
+                                            'x1': cueBallX,
+                                            'y1': cueBallY,
+                                            'x2': event.pageX,
+                                            'y2': event.pageY,
+                                            'style': 'display: inline'
+                                        }});
+                                    }});
+
+                                    $(document).mousemove(function(event) {{
+                                        if (!isDragging) return;
+
+                                        // Update the line's end to follow the mouse
+                                        $('#shotLine').attr('x2', event.pageX).attr('y2', event.pageY);
+                                    }});
+
+                                    $(document).mouseup(function(event) {{
+                                        if (!isDragging) return;
+                                        isDragging = false;
+
+                                        let endX = event.pageX;
+                                        let endY = event.pageY;
+
+                                        // Calculate shot power and direction based on drag
+                                        let deltaX = endX - startX;
+                                        let deltaY = endY - startY;
+
+                                        // Hide the line
+                                        $('#shotLine').attr('style', 'display: none');
+
+                                        // Execute the shot with deltaX and deltaY to calculate velocity
+
+                                    }});
+                                }});
+            </script>
+                            </body>
+                            </html>
+                            """.format(svgjs=svgjs)
+
+
+# 7) Send the string back to the browser, with a 200 response.
+
+            # generate the headers
+            self.send_response( 200 ); # OK
+            self.send_header( "Content-type", "text/html" );
+            self.send_header( "Content-length", len(htmlcontent ) );
+            self.end_headers();
+
+            # send it to the browser
+            self.wfile.write( bytes(htmlcontent, "utf-8" ) );
+            #fp.close();
+
+        else:
+        # generate 404 for POST requests that aren't the file above
+            self.send_response( 404 );
+            self.end_headers();
+            self.wfile.write( bytes( "404: %s not found" % self.path, "utf-8" ) );
+
+
+
+
+    #         # open file for binary write
+    #         fp = open( 'photo.jpg', 'wb' );
+    #         # read the file that came in the form and write it to local dir
+    #         fp.write( form['photo'].file.read() );
+    #         fp.close();
+
+    #         # read the HTML file and insert the form data
+    #         fp = open( '.'+parsed.path );
+    #         content = fp.read() % form;
+
+
+
+
+if __name__ == "__main__":
+    httpd = HTTPServer( ( 'localhost', int(sys.argv[1]) ), MyHandler );
+    print( "Server listing in port:  ", int(sys.argv[1]) );
+    httpd.serve_forever();
