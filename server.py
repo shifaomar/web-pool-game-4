@@ -18,6 +18,9 @@ from urllib.parse import urlparse, parse_qsl;
 
 # handler for our web-server - handles both GET and POST requests
 class MyHandler( BaseHTTPRequestHandler ):
+    def __init__(self, *args, **kwargs):
+        self.db = Physics.Database()  
+        super().__init__(*args, **kwargs)  
     def do_GET(self):
         # parse the URL to get the path and form data
         parsed  = urlparse( self.path );
@@ -64,7 +67,7 @@ class MyHandler( BaseHTTPRequestHandler ):
         #             self.send_error(404, f"File Not Found: {file_name}")
 
         elif parsed.path == '/get-table-state-at-time':
-            db = Physics.Database()
+            #db = Physics.Database()
             #time_param = float(query_params['time'][0])  # Example of retrieving the time parameter
     
             time_param = None
@@ -80,7 +83,7 @@ class MyHandler( BaseHTTPRequestHandler ):
                 self.wfile.write(b"Missing 'time' query parameter.")
                 return
 
-            table_state = db.findClosestSnapshots(time_param)  
+            table_state = self.db.findClosestSnapshots(time_param)  
             svg_content = table_state.svg()
             self.send_response(200)
             self.send_header('Content-type', 'image/svg+xml')
@@ -133,7 +136,7 @@ class MyHandler( BaseHTTPRequestHandler ):
                 return random.uniform( -1.5, 1.5 );
 
             table = Physics.Table()
-            db = Physics.Database()
+            # db = Physics.Database()
 
             # PHYLIB_VEL_EPSILON = 0.01 
             # PHYLIB_DRAG = 150.0
@@ -147,15 +150,6 @@ class MyHandler( BaseHTTPRequestHandler ):
             #     rb_acc_x = ((-rb_dx) / speed * PHYLIB_DRAG)
             #     rb_acc_y = ((-rb_dy) / speed * PHYLIB_DRAG)
             #     rb_acc = Physics.Coordinate(rb_acc_x, rb_acc_y)
-
-            # # 4) Construct a Table and add the Balls like you did in A2Test2.py according to the form
-            # # data received.
-            # still_ball = Physics.StillBall(sb_number, sb_pos)
-            
-            # rolling_ball = Physics.RollingBall(rb_number, rb_pos, rb_vel, rb_acc)
-            
-            # table += still_ball
-            # table += rolling_ball
 
             # 1 ball
             pos = Physics.Coordinate( 
@@ -330,9 +324,19 @@ class MyHandler( BaseHTTPRequestHandler ):
 
             table += rb;
 
-            db.createDB();
+            self.db.createDB();
 
-            tableID = db.writeTable(table)
+            tableID = self.db.writeTable(table)
+
+            # while table:
+            #     #print( table );
+            #     #print( table.svg() );
+            #     print( "w" );
+            #     db.writeTable( table );
+            #     #print("a")
+            #     table = table.segment();
+
+            # db.close();
 
             svgjs = table.svg()
 
@@ -428,7 +432,6 @@ class MyHandler( BaseHTTPRequestHandler ):
                                         startY = cueBallY;
                                         isDragging = true;
                                         
-                                        // Assuming shotLine already exists in your SVG, just updating its position
                                         $('#shotLine').attr({{
                                             'x1': startX,
                                             'y1': startY,
@@ -464,14 +467,12 @@ class MyHandler( BaseHTTPRequestHandler ):
                                         // Hide the line
                                         $('#shotLine').attr('style', 'display: none');
                                         
-                                        // Additional code to calculate velocity and execute the shot can go here...
+                                        // Additional code to calculate velocity and execute the shot 
                                         let line = document.getElementById('shotLine');
                                         let x1 = parseFloat(line.getAttribute('x1'));
                                         let y1 = parseFloat(line.getAttribute('y1'));
                                         let x2 = parseFloat(line.getAttribute('x2'));
                                         let y2 = parseFloat(line.getAttribute('y2'));
-
-                                        
 
                                         let VEL_EPSILON = 0.01; 
                                         let DRAG = 150;
@@ -479,9 +480,9 @@ class MyHandler( BaseHTTPRequestHandler ):
                                         let velX = x2 - x1;
                                         let velY = y2 - y1;
 
-                                        let speed = Math.sqrt((velX * velX) + (velY * velY)); // Correct use of Math.sqrt for square root
+                                        let speed = Math.sqrt((velX * velX) + (velY * velY)); 
 
-                                        let accX, accY; // Declare variables outside the if-else scope
+                                        let accX, accY; 
 
                                         if (speed > VEL_EPSILON) {{
                                             accX = (-velX / speed) * DRAG;
@@ -507,7 +508,7 @@ class MyHandler( BaseHTTPRequestHandler ):
                                             contentType: 'application/json', 
                                             success: function(response) {{
                                                 console.log('Velocity n acceleration updated on server', response);
-                                                let newTableID = response.newTableID;
+                                                // let newTableID = response.newTableID;
                                             }},
                                             error: function(xhr, status, error) {{
                                                 console.log('An error occurred womp', error);
@@ -525,7 +526,7 @@ class MyHandler( BaseHTTPRequestHandler ):
                                             url: `/get-table-state-at-time?time=${{currentTime}}`,
                                           success: function(svgState) {{
                                                 console.log(svgState);
-                                                // $('#poolTable').html(svgState); // Assuming 'poolTable' is the container for the SVG
+                                                 $('#poolTable').html(svgState); // Assuming 'poolTable' is the container for the SVG
                                                 
                                                 // Continue the loop or stop based on some condition
                                                 if (svgState == lastSvgState) {{
@@ -574,24 +575,25 @@ class MyHandler( BaseHTTPRequestHandler ):
             accX = cueBallData['accelerationX']
             accY = cueBallData['accelerationY']
 
-            db = Physics.Database()
+            # db = Physics.Database()
 
             # Update the cue ball velocity in your game logic here
 
-            tableID = db.getLatestTableID()
+            tableID = self.db.getLatestTableID()
             if tableID is not None:
-                current_table = db.readTable(tableID)
+                current_table = self.db.readTable(tableID)
                 if current_table:
                     cue_ball = current_table.cueBall()
                     if cue_ball:
-                       
+                        print("YESSSS")
                         cue_ball.obj.rolling_ball.vel.x = velX
                         cue_ball.obj.rolling_ball.vel.y = velY
                         cue_ball.obj.rolling_ball.acc.x = accX
                         cue_ball.obj.rolling_ball.acc.y = accY
 
                         # Save the updated table state back to the database
-                        newTableID = db.writeTable(current_table)
+                        # newTableID = self.db.writeTable(current_table)
+                        self.db.writeTable(current_table)
                         # You can now use new_table_id as needed, e.g., send back to client
             else:
                 print("No existing table states found.")
@@ -601,7 +603,7 @@ class MyHandler( BaseHTTPRequestHandler ):
             self.send_response(200)
             self.send_header('Content-type', 'application/json')
             self.end_headers()
-            response = {'message': 'Velocity updated successfully', 'newTableID': newTableID}
+            response = {'message': 'Velocity updated successfully'}#, 'newTableID': newTableID}
             self.wfile.write(bytes(json.dumps(response), 'utf-8'))
 
         else:
