@@ -88,7 +88,7 @@ class StillBall( phylib.phylib_object ):
     def svg(self):
         color = BALL_COLOURS[self.obj.still_ball.number % len(BALL_COLOURS)]  
          
-        if self.obj.still_ball.number == 0:  # Assuming 0 is the cue ball's number
+        if self.obj.still_ball.number == 0: 
             return '''<circle cx="%d" cy="%d" r="%d" fill="%s" id="cueBall" />\n''' % (
             self.obj.still_ball.pos.x, self.obj.still_ball.pos.y, phylib.PHYLIB_BALL_RADIUS, color)
         else:
@@ -104,7 +104,7 @@ class RollingBall( phylib.phylib_object):
 
     def svg(self):
         color = BALL_COLOURS[self.obj.rolling_ball.number % len(BALL_COLOURS)]
-        if self.obj.rolling_ball.number == 0:  # Assuming 0 is the cue ball's number
+        if self.obj.rolling_ball.number == 0:  
             return ''' <circle cx="%d" cy="%d" r="%d" fill="%s" id="cueBall"/>\n''' % (self.obj.rolling_ball.pos.x, self.obj.rolling_ball.pos.y, phylib.PHYLIB_BALL_RADIUS, color)
         else:
             return ''' <circle cx="%d" cy="%d" r="%d" fill="%s" />\n''' % (self.obj.rolling_ball.pos.x, self.obj.rolling_ball.pos.y, phylib.PHYLIB_BALL_RADIUS, color)
@@ -274,7 +274,7 @@ class Table( phylib.phylib_table ):
         for obj in self:  
             if obj is not None:
                 result += obj.svg()  
-        result += '<line id="shotLine" x1="0" y1="0" x2="0" y2="0" stroke="white" stroke-width="4" style="display: none;"/>\n'
+        result += '<line id="shotLine" x1="0" y1="0" x2="0" y2="0" stroke="white" stroke-width="10" style="display: none;"/>\n'
         result += FOOTER
         return result
 
@@ -525,6 +525,18 @@ class Database:
         self.conn.commit() 
         self.cur.close
 
+    def getLatestTableID(self):
+        """Retrieve the latest table ID from the database."""
+        try:
+            self.cur = self.conn.cursor()
+            self.cur.execute("SELECT MAX(TABLEID) FROM TTable")
+            max_id = self.cur.fetchone()[0]
+            if max_id is not None:
+                return max_id - 1  #check if should be -1
+            return None 
+        finally:
+            self.cur.close()
+
 
 
 
@@ -565,6 +577,8 @@ class Game:
         if cue_ball:
             xpos = cue_ball.obj.still_ball.pos.x
             ypos = cue_ball.obj.still_ball.pos.y
+
+            print(xpos, ypos)
 
         cue_ball.type = phylib.PHYLIB_ROLLING_BALL
 

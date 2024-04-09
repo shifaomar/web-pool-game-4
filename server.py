@@ -4,6 +4,7 @@ import cgi; # used to parse Mutlipart FormData
 import Physics
 import math
 import random
+import json
 
 import glob
 import os
@@ -62,11 +63,20 @@ class MyHandler( BaseHTTPRequestHandler ):
                 # File does not exist, return a 404 response
                     self.send_error(404, f"File Not Found: {file_name}")
 
-            else:
-                # generate 404 for GET requests that aren't the 3 files above
-                self.send_response( 404 );
-                self.end_headers();
-                self.wfile.write( bytes( "404: %s not found" % self.path, "utf-8" ) );
+        elif parsed_path.path == '/get-table-state-at-time':
+            time_param = float(query_params['time'][0])  # Example of retrieving the time parameter
+            table_state_svg = get_table_state_at_time(time_param)  # A function you'd implement
+            self.send_response(200)
+            self.send_header('Content-type', 'image/svg+xml')
+            self.end_headers()
+            self.wfile.write(bytes(table_state_svg, 'utf-8'))
+
+        else:
+            # generate 404 for GET requests that aren't the 3 files above
+            self.send_response( 404 );
+            self.end_headers();
+            self.wfile.write( bytes( "404: %s not found" % self.path, "utf-8" ) );
+            
 
 
 
@@ -74,6 +84,9 @@ class MyHandler( BaseHTTPRequestHandler ):
         # hanle post request
         # parse the URL to get the path and form data
         parsed  = urlparse( self.path );
+
+
+        
 
         if parsed.path in [ '/display.html' ]:
 
@@ -345,78 +358,6 @@ class MyHandler( BaseHTTPRequestHandler ):
             #             <img src="{svg_file}" alt="{svg_file}style="width:100%;max-width:600px;">
             #         </div>
             #         """
-            # htmlcontent += '''
-            # <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.3/jquery.min.js">
-            # </script>
-            # <script>
-            #         $(document).ready(function() {
-            #         let isDragging = false;
-            #         let startX, startY;
-
-            #         $('#cueBall').on('mousedown', function(event) {
-            #             isDragging = true;
-            #             startX = event.pageX;
-            #             startY = event.pageY;
-            #             event.preventDefault(); // Prevent text selection
-            #         });
-
-            #         $(document).on('mousemove', function(event) {
-            #             if (isDragging) {
-            #                 let dx = event.pageX - startX;
-            #                 let dy = event.pageY - startY;
-            #                 // Update the position of the cue ball based on mouse movement
-            #                 // This might involve translating the SVG element or adjusting its 'cx' and 'cy' attributes
-            #             }
-            #         }).on('mouseup', function(event) {
-            #             if (isDragging) {
-            #                 isDragging = false;
-            #                 // Calculate and apply velocity based on how the ball was dragged
-            #             }
-            #         });
-            #     });
-            # </script>      '''
-            # htmlcontent += '''<div id="poolTable"></div>
-            # <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.3/jquery.min.js">
-            # </script>
-            # <script>
-            # $(document).ready(function() {
-            #     var svgMarkup = `
-            #     <svg width="600" height="300" id="svgTable">
-            #         <!-- Add your balls and table markup here -->
-            #         <circle id="cueBall" cx="100" cy="150" r="10" fill="white" />
-            #     </svg>
-            #     `;
-            #     $("#poolTable").html(svgMarkup);
-            # });
-            # </script>
-            # <script>
-            # $(document).ready(function() {
-            #     var isDragging = false;
-            #     var startX, startY;
-
-            #     $('#cueBall').on('mousedown', function(event) {
-            #         isDragging = true;
-            #         startX = event.pageX;
-            #         startY = event.pageY;
-            #         event.preventDefault(); // Prevent text selection
-            #     });
-
-            #     $(document).on('mousemove', function(event) {
-            #         if (!isDragging) return;
-            #         // Here, you might update a line or just keep track of the mouse
-            #     }).on('mouseup', function(event) {
-            #         if (!isDragging) return;
-            #         isDragging = false;
-            #         var endX = event.pageX;
-            #         var endY = event.pageY;
-            #         // Calculate the velocity based on start and end points
-            #         // You will need to translate this into a change in the pool table state
-            #     });
-            # });
-            # </script>
-            # '''
-            # htmlcontent += f'<div id="poolTable">{svgjs}</div>'
-
             # htmlcontent += '<br><a href="/shoot.html">Back to Start</a>'
             # htmlcontent += "</body></html>" 
 
@@ -447,52 +388,107 @@ class MyHandler( BaseHTTPRequestHandler ):
                             
                             <!--<script src="cueBall.js" /></script>-->
                             <script>
-            
                                 $(document).ready(function() {{
                                     let isDragging = false;
-                                    let startX, startY, cueBallX, cueBallY;
+                                    let startX, startY;
+                                    
+                                    $('#cueBall').on('mousedown', function(event) {{
+                                        // Ensure we get the position relative to the SVG, not the page
+                                        const rect = this.getBoundingClientRect();
+                                        //const x = event.clientX - rect.left; x position within the element.
+                                        //const y = event.clientY - rect.top;  y position within the element.
 
-                                    cueBallX = /* X position of the cue ball */;
-                                    cueBallY = /* Y position of the cue ball */;
+                                        cueBallX = parseFloat($(this).attr('cx'));
+                                        cueBallY = parseFloat($(this).attr('cy'));
 
-                                    $('#cueBall').mousedown(function(event) {{
+                                        startX = cueBallX;
+                                        startY = cueBallY;
                                         isDragging = true;
-                                        startX = event.pageX;
-                                        startY = event.pageY;
-
-                                        // Show the line starting from the cue ball's center
+                                        
+                                        // Assuming shotLine already exists in your SVG, just updating its position
                                         $('#shotLine').attr({{
-                                            'x1': cueBallX,
-                                            'y1': cueBallY,
-                                            'x2': event.pageX,
-                                            'y2': event.pageY,
+                                            'x1': startX,
+                                            'y1': startY,
+                                            'x2': startX, // Initially, line end = start
+                                            'y2': startY,
                                             'style': 'display: inline'
                                         }});
                                     }});
-
-                                    $(document).mousemove(function(event) {{
+                                    
+                                    $(document).on('mousemove', function(event) {{
                                         if (!isDragging) return;
+                                        
+                                        const svgElement = $('#poolTable svg')[0]; 
+                                        const bbox = svgElement.getBoundingClientRect(); 
+                                        const svgRect = svgElement.viewBox.baseVal; 
+                                        const scaleX = bbox.width / svgRect.width;
+                                        const scaleY = bbox.height / svgRect.height;
 
-                                        // Update the line's end to follow the mouse
-                                        $('#shotLine').attr('x2', event.pageX).attr('y2', event.pageY);
+                                        const svgOffset = $(svgElement).offset(); 
+                                        const mouseX = (event.pageX - svgOffset.left) / scaleX; 
+                                        const mouseY = (event.pageY - svgOffset.top) / scaleY; 
+
+                                        $('#shotLine').attr({{
+                                            'x2': mouseX,
+                                            'y2': mouseY
+                                        }});
                                     }});
 
-                                    $(document).mouseup(function(event) {{
+                                    $(document).on('mouseup', function(event) {{
                                         if (!isDragging) return;
                                         isDragging = false;
-
-                                        let endX = event.pageX;
-                                        let endY = event.pageY;
-
-                                        // Calculate shot power and direction based on drag
-                                        let deltaX = endX - startX;
-                                        let deltaY = endY - startY;
-
+                                        
                                         // Hide the line
                                         $('#shotLine').attr('style', 'display: none');
+                                        
+                                        // Additional code to calculate velocity and execute the shot can go here...
+                                        let line = document.getElementById('shotLine');
+                                        let x1 = parseFloat(line.getAttribute('x1'));
+                                        let y1 = parseFloat(line.getAttribute('y1'));
+                                        let x2 = parseFloat(line.getAttribute('x2'));
+                                        let y2 = parseFloat(line.getAttribute('y2'));
 
-                                        // Execute the shot with deltaX and deltaY to calculate velocity
+                                        
 
+                                        let VEL_EPSILON = 0.01; 
+                                        let DRAG = 150;
+
+                                        let velX = x2 - x1;
+                                        let velY = y2 - y1;
+
+                                        let speed = Math.sqrt((velX * velX) + (velY * velY)); // Correct use of Math.sqrt for square root
+
+                                        let accX, accY; // Declare variables outside the if-else scope
+
+                                        if (speed > VEL_EPSILON) {{
+                                            accX = (-velX / speed) * DRAG;
+                                            accY = (-velY / speed) * DRAG;
+                                        }} else {{
+                                            accX = 0;
+                                            accY = 0;
+                                        }}
+
+
+                                        $.ajax({{
+                                            url: '/update-velocity', 
+                                            type: 'POST', // Or 'GET' check
+                                            data: JSON.stringify({{
+                                                cueBall: {{
+                                                    velocityX: velX,
+                                                    velocityY: velY,
+                                                    accelerationX: accX,
+                                                    accelerationY: accY
+
+                                                }}
+                                            }}),
+                                            contentType: 'application/json', 
+                                            success: function(response) {{
+                                                console.log('Velocity n acceleration updated on server', response);
+                                            }},
+                                            error: function(xhr, status, error) {{
+                                                console.log('An error occurred womp', error);
+                                            }}
+                                        }});
                                     }});
                                 }});
             </script>
@@ -512,6 +508,48 @@ class MyHandler( BaseHTTPRequestHandler ):
             # send it to the browser
             self.wfile.write( bytes(htmlcontent, "utf-8" ) );
             #fp.close();
+
+        elif self.path == '/update-velocity':
+            content_length = int(self.headers['Content-Length'])
+            post_data = self.rfile.read(content_length)
+            data = json.loads(post_data.decode('utf-8'))
+
+            # Extract the velocity values
+            cueBallData = data['cueBall']  # Access the 'cueBall' dictionary
+            velX = cueBallData['velocityX']  # Access 'velocityX' within the nested 'cueBall' dictionary
+            velY = cueBallData['velocityY']  #
+            accX = cueBallData['accelerationX']
+            accY = cueBallData['accelerationY']
+
+            db = Physics.Database()
+
+            # Update the cue ball velocity in your game logic here
+
+            tableID = db.getLatestTableID()
+            if tableID is not None:
+                current_table = db.readTable(tableID)
+                if current_table:
+                    cue_ball = current_table.cueBall()
+                    if cue_ball:
+                       
+                        cue_ball.obj.rolling_ball.vel.x = velX
+                        cue_ball.obj.rolling_ball.vel.y = velY
+                        cue_ball.obj.rolling_ball.acc.x = accX
+                        cue_ball.obj.rolling_ball.acc.y = accY
+
+                        # Save the updated table state back to the database
+                        newTableID = db.writeTable(current_table)
+                        # You can now use new_table_id as needed, e.g., send back to client
+            else:
+                print("No existing table states found.")
+
+
+            # Send a response back to the client
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.end_headers()
+            response = {'message': 'Velocity updated successfully'}
+            self.wfile.write(bytes(json.dumps(response), 'utf-8'))
 
         else:
         # generate 404 for POST requests that aren't the file above
