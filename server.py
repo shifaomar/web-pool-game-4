@@ -84,7 +84,9 @@ class MyHandler( BaseHTTPRequestHandler ):
                 return
 
             table_state = self.db.findClosestSnapshots(time_param)  
+            # print("Table state at time", time_param, ":", table_state) 
             svg_content = table_state.svg()
+            # print("SVG content being sent:", svg_content) 
             self.send_response(200)
             self.send_header('Content-type', 'image/svg+xml')
             self.end_headers()
@@ -526,7 +528,9 @@ class MyHandler( BaseHTTPRequestHandler ):
                                             url: `/get-table-state-at-time?time=${{currentTime}}`,
                                           success: function(svgState) {{
                                                 console.log(svgState);
-                                                 $('#poolTable').html(svgState); // Assuming 'poolTable' is the container for the SVG
+                                                console.log($('#poolTable'));
+                                                //$('#poolTable').html(svgState); 
+                                                //document.getElementById('poolTable').innerHTML = svgState;
                                                 
                                                 // Continue the loop or stop based on some condition
                                                 if (svgState == lastSvgState) {{
@@ -535,14 +539,15 @@ class MyHandler( BaseHTTPRequestHandler ):
                                                 }}
                                                 lastSvgState = svgState;
                                                 currentTime += frame_rate;
-                                                setTimeout(fetchAndUpdateTableState, 100); // Adjust delay to control animation speed
+                                                setTimeout(fetchAndUpdateTableState, 100);
                                             }},
                                             error: function(xhr, status, error) {{
                                                 console.log('Error fetching state:', error);
                                             }}
                                         }});
                                     }}
-
+                                    var poolTable = $('<div id="poolTable"></div>');
+                                    $('body').append(poolTable);
                                     fetchAndUpdateTableState(); // Start the animation loop
                                 }});
             </script>
