@@ -537,6 +537,24 @@ class Database:
         finally:
             self.cur.close()
 
+    def findClosestSnapshots(self, desiredTime):
+        """Finds the table state closest to the desired time."""
+        self.cur = self.conn.cursor()
+        self.cur.execute("""
+        SELECT * FROM TTable
+        WHERE TIME = ? 
+        ORDER BY TIME DESC
+        LIMIT 1;
+        """, (desiredTime,))
+        result = self.cur.fetchone()
+        self.cur.close()
+
+        if result:
+            tableID = result[0]  # Assuming TABLEID is the first column
+            return self.readTable(tableID)
+        else:
+            return None
+
 
 
 

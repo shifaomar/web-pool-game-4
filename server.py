@@ -16,12 +16,12 @@ from http.server import HTTPServer, BaseHTTPRequestHandler;
 from urllib.parse import urlparse, parse_qsl;
 
 
-
 # handler for our web-server - handles both GET and POST requests
 class MyHandler( BaseHTTPRequestHandler ):
     def do_GET(self):
         # parse the URL to get the path and form data
         parsed  = urlparse( self.path );
+        query_pairs = parse_qsl(parsed.query)
 
         # check if the web-pages matches the list
         if parsed.path == '/shoot.html':          #CHANGED
@@ -38,38 +38,56 @@ class MyHandler( BaseHTTPRequestHandler ):
             # fp.close();
 
         # check if the web-pages matches the list
-        elif parsed.path.startswith('/table-') and parsed.path.endswith('.svg'):
-            table_number_part = parsed.path[len('/table-'):-len('.svg')]
+        # elif parsed.path.startswith('/table-') and parsed.path.endswith('.svg'):
+        #     table_number_part = parsed.path[len('/table-'):-len('.svg')]
         
-        # Check if the extracted part is a digit
-            if table_number_part.isdigit():
-                file_name = f"table-{table_number_part}.svg"
-                file_path = os.path.join(os.getcwd(), file_name)
+        # # Check if the extracted part is a digit
+        #     if table_number_part.isdigit():
+        #         file_name = f"table-{table_number_part}.svg"
+        #         file_path = os.path.join(os.getcwd(), file_name)
 
-                try:
-                # Attempt to open and read the file
-                    with open(file_path, 'r') as file:
-                        content = file.read()
+        #         try:
+        #         # Attempt to open and read the file
+        #             with open(file_path, 'r') as file:
+        #                 content = file.read()
 
-                # Generate headers and send the file content
-                    self.send_response(200)  # OK
-                    self.send_header("Content-type", "image/svg+xml")
-                    self.send_header("Content-length", len(content))
-                    self.end_headers()
-                    self.wfile.write( bytes( content, "utf-8" ) );
+        #         # Generate headers and send the file content
+        #             self.send_response(200)  # OK
+        #             self.send_header("Content-type", "image/svg+xml")
+        #             self.send_header("Content-length", len(content))
+        #             self.end_headers()
+        #             self.wfile.write( bytes( content, "utf-8" ) );
             
 
-                except FileNotFoundError:
-                # File does not exist, return a 404 response
-                    self.send_error(404, f"File Not Found: {file_name}")
+        #         except FileNotFoundError:
+        #         # File does not exist, return a 404 response
+        #             self.send_error(404, f"File Not Found: {file_name}")
 
-        elif parsed_path.path == '/get-table-state-at-time':
-            time_param = float(query_params['time'][0])  # Example of retrieving the time parameter
-            table_state_svg = get_table_state_at_time(time_param)  # A function you'd implement
+        elif parsed.path == '/get-table-state-at-time':
+            db = Physics.Database()
+            #time_param = float(query_params['time'][0])  # Example of retrieving the time parameter
+    
+            time_param = None
+            for name, value in query_pairs:
+                if name == 'time':
+                    time_param = float(value)
+                    break  
+
+            if time_param is None:
+                # Handle the case where 'time' parameter is missing
+                self.send_response(400)  # Bad request
+                self.end_headers()
+                self.wfile.write(b"Missing 'time' query parameter.")
+                return
+
+            table_state = db.findClosestSnapshots(time_param)  
+            svg_content = table_state.svg()
             self.send_response(200)
             self.send_header('Content-type', 'image/svg+xml')
             self.end_headers()
-            self.wfile.write(bytes(table_state_svg, 'utf-8'))
+            self.wfile.write(bytes(svg_content, 'utf-8'))
+            
+            
 
         else:
             # generate 404 for GET requests that aren't the 3 files above
@@ -115,6 +133,8 @@ class MyHandler( BaseHTTPRequestHandler ):
                 return random.uniform( -1.5, 1.5 );
 
             table = Physics.Table()
+            db = Physics.Database()
+
             # PHYLIB_VEL_EPSILON = 0.01 
             # PHYLIB_DRAG = 150.0
             # speed = ((rb_dx * rb_dx) + (rb_dy * rb_dy)) ** 0.5
@@ -310,6 +330,9 @@ class MyHandler( BaseHTTPRequestHandler ):
 
             table += rb;
 
+            db.createDB();
+
+            tableID = db.writeTable(table)
 
             svgjs = table.svg()
 
@@ -471,7 +494,7 @@ class MyHandler( BaseHTTPRequestHandler ):
 
                                         $.ajax({{
                                             url: '/update-velocity', 
-                                            type: 'POST', // Or 'GET' check
+                                            type: 'POST', 
                                             data: JSON.stringify({{
                                                 cueBall: {{
                                                     velocityX: velX,
@@ -484,12 +507,42 @@ class MyHandler( BaseHTTPRequestHandler ):
                                             contentType: 'application/json', 
                                             success: function(response) {{
                                                 console.log('Velocity n acceleration updated on server', response);
+                                                let newTableID = response.newTableID;
                                             }},
                                             error: function(xhr, status, error) {{
                                                 console.log('An error occurred womp', error);
                                             }}
                                         }});
                                     }});
+
+                                    let lastSvgState = null;
+                                    let currentTime = 0.0;
+                                    const simulation_rate = 0.0001; // check which one to use
+                                    const frame_rate = 0.01;
+
+                                    function fetchAndUpdateTableState() {{
+                                        $.ajax({{
+                                            url: `/get-table-state-at-time?time=${{currentTime}}`,
+                                          success: function(svgState) {{
+                                                console.log(svgState);
+                                                // $('#poolTable').html(svgState); // Assuming 'poolTable' is the container for the SVG
+                                                
+                                                // Continue the loop or stop based on some condition
+                                                if (svgState == lastSvgState) {{
+                                                    console.log('No change in table state. Animation could be stopped.');
+                                                    return; // Stop the loop
+                                                }}
+                                                lastSvgState = svgState;
+                                                currentTime += frame_rate;
+                                                setTimeout(fetchAndUpdateTableState, 100); // Adjust delay to control animation speed
+                                            }},
+                                            error: function(xhr, status, error) {{
+                                                console.log('Error fetching state:', error);
+                                            }}
+                                        }});
+                                    }}
+
+                                    fetchAndUpdateTableState(); // Start the animation loop
                                 }});
             </script>
                             </body>
@@ -548,7 +601,7 @@ class MyHandler( BaseHTTPRequestHandler ):
             self.send_response(200)
             self.send_header('Content-type', 'application/json')
             self.end_headers()
-            response = {'message': 'Velocity updated successfully'}
+            response = {'message': 'Velocity updated successfully', 'newTableID': newTableID}
             self.wfile.write(bytes(json.dumps(response), 'utf-8'))
 
         else:
@@ -556,19 +609,6 @@ class MyHandler( BaseHTTPRequestHandler ):
             self.send_response( 404 );
             self.end_headers();
             self.wfile.write( bytes( "404: %s not found" % self.path, "utf-8" ) );
-
-
-
-
-    #         # open file for binary write
-    #         fp = open( 'photo.jpg', 'wb' );
-    #         # read the file that came in the form and write it to local dir
-    #         fp.write( form['photo'].file.read() );
-    #         fp.close();
-
-    #         # read the HTML file and insert the form data
-    #         fp = open( '.'+parsed.path );
-    #         content = fp.read() % form;
 
 
 
